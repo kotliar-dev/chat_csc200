@@ -1,0 +1,12 @@
+.root { -fx-font-family: "Segoe UI", sans-serif; -fx-font-size: 14px; -fx-background-color: #101b30; }
+.header { -fx-background-color: #17263f; -fx-padding: 20px; }
+.heading { -fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #edf3ff; }
+.status { -fx-font-size: 12px; -fx-text-fill: #a9c4df; -fx-wrap-text: true; }
+.conversation, .conversation > .viewport { -fx-background-color: #101b30; }
+.conversation { -fx-background-insets: 0; -fx-padding: 0; }
+.message-bubble { -fx-background-color: #263c5c; -fx-background-radius: 12px; -fx-padding: 12px 16px; -fx-text-fill: #f0f4ff; }
+.composer { -fx-background-color: #17263f; -fx-padding: 16px; }
+.text-field { -fx-background-color: #223550; -fx-background-radius: 8px; -fx-padding: 11px; -fx-text-fill: #f0f4ff; -fx-prompt-text-fill: #a3b2c8; }
+.button { -fx-background-color: #4769aa; -fx-background-radius: 8px; -fx-padding: 10px 18px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand; }
+.button:hover { -fx-background-color: #587fc6; }
+.button:disabled { -fx-opacity: 0.45; }
