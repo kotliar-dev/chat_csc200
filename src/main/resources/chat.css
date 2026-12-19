@@ -12,47 +12,18 @@
 .button:disabled { -fx-opacity: 0.45; }
 
 .sender-name { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #a9c4df; -fx-padding: 0 0 0 5px; }
-
-.outgoing-bubble {
-    -fx-background-color: #49237D;
-    -fx-text-fill: #ffffff;
-}
-
-.outgoing-name {
-    -fx-text-fill: #c5a7ed;
-    -fx-padding: 0 5px 0 0;
-}
-
-.scroll-bar:vertical {
-    -fx-background-color: transparent;
-    -fx-pref-width: 8px;
-}
-
-.scroll-bar:vertical .track {
-    -fx-background-color: transparent;
-}
-
-.scroll-bar:vertical .thumb {
-    -fx-background-color: #354967;
-    -fx-background-radius: 10px;
-}
-
-.scroll-bar:vertical .thumb:hover {
-    -fx-background-color: #56749e;
-}
-
-.scroll-bar .increment-button,
-.scroll-bar .decrement-button {
-    -fx-background-color: transparent;
-    -fx-padding: 0;
-}
-
-.scroll-bar .increment-arrow,
-.scroll-bar .decrement-arrow {
-    -fx-shape: " ";
-    -fx-padding: 0;
-}
-
-.scroll-pane .corner {
-    -fx-background-color: transparent;
-}
+.outgoing-bubble { -fx-background-color: #49237D; -fx-text-fill: #ffffff; }
+.outgoing-name { -fx-text-fill: #c5a7ed; -fx-padding: 0 5px 0 0; }
+.sidebar { -fx-background-color: #17263f; -fx-padding: 12px; }
+.contacts, .contacts .virtual-flow, .contacts .clipped-container { -fx-background-color: #17263f; -fx-background-insets: 0; -fx-padding: 0; }
+.contacts .list-cell { -fx-background-color: transparent; -fx-text-fill: #b6c6df; -fx-padding: 10px 7px; -fx-background-radius: 6px; }
+.contacts .list-cell:filled:selected { -fx-background-color: #293c5b; -fx-text-fill: #ffffff; }
+.contacts .list-cell:filled:hover { -fx-background-color: #314865; }
+.conversation-title { -fx-padding: 10px 18px; -fx-text-fill: #a9c4df; -fx-font-size: 13px; }
+.scroll-bar:vertical { -fx-background-color: transparent; -fx-pref-width: 8px; }
+.scroll-bar:vertical .track { -fx-background-color: transparent; }
+.scroll-bar:vertical .thumb { -fx-background-color: #354967; -fx-background-radius: 10px; }
+.scroll-bar:vertical .thumb:hover { -fx-background-color: #56749e; }
+.scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-background-color: transparent; -fx-padding: 0; }
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-background-color: transparent; -fx-padding: 0; }
+.scroll-pane .corner { -fx-background-color: transparent; }

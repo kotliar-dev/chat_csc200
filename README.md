@@ -1,27 +1,34 @@
-# Portfolio Chat V3 — CSC 200
+# Portfolio Chat V4 — CSC 200, question 7
 
-V3 adds usernames to the existing V2 JavaFX and TCP chat. The server registers each username during a handshake, rejects duplicate names (case-insensitive), and attaches the registered sender name to every received message. The GUI prompts for a name before connecting and displays the sender above each received bubble. Outgoing messages remain hidden for this iteration.
+Private messages, online users, separate in-memory conversations/drafts, purple outgoing bubbles, and dark scrollbars. The server acknowledges accepted sends without echoing their text. The UI keeps its own copy until the acknowledgment arrives.
 
-## Setup (Windows / IntelliJ)
+## Upgrade (Windows / IntelliJ)
 
-Stop all V2 clients and the V2 server first; the wire protocol has changed. Extract V3 into a new folder, open as a Maven project with JDK 17 or 21 (21 recommended), and copy your existing `.env` into the new project root (or `Copy-Item .env.example .env`). Keep the IDE working directory set to the project root.
+1. Stop all older chat clients and the server. V4 is intentionally incompatible with V3.
+2. Extract this archive into a new directory, or copy its contents over your V3 project after backing up your edits. Keep your existing `.env` (not included); if missing, copy `.env.example` to `.env`.
+3. Open a terminal **in the directory containing V4's pom.xml**. Verify with `Get-Location` and `Select-String -Path pom.xml -Pattern '<version>4.0</version>'`.
+4. `mvn clean compile` (JDK 21 recommended).
+5. `java -cp target/classes ChatServer` in that terminal, or launch ChatServer in IntelliJ with the V4 project root as working directory.
+6. Run `mvn javafx:run` in three separate terminals in the same directory. Each window title should include V4.
 
-Run `ChatServer.main()` in the IDE or run `mvn compile` then `java -cp target/classes ChatServer` from the project root. Launch two clients using `mvn javafx:run` in separate terminals. If Maven is not on PATH, use IntelliJ's Maven tool window or the same bundled Maven PATH fix used for V2.
+## Test with Ron, Plushka and Nastia
 
-Choose Ron in one window and Plushka in the other, click Connect, and exchange messages. Try a third client with the name `ron`: it should show "Username already in use" and allow another name. Close Ron's window and reconnect with that name to test cleanup. Names may contain letters, numbers, spaces, underscores and hyphens, 1–24 characters after trimming.
+- Connect all three; verify their names appear in each other's sidebar.
+- Ron selects Plushka and sends a secret. Plushka selects Ron and sees it; Nastia cannot see it in any conversation.
+- Reply privately; switch to Everyone (group) and send a group message. All three should see the group message, but not the private exchange in their group histories.
+- Switch back to private chats to verify separate histories. Close Plushka's window. Her prior chat remains in Ron's sidebar as offline, and the send controls disable while it is selected.
+- Reconnect using Plushka; online status should update. Send enough messages to inspect the dark scrollbar. If reading older messages, incoming messages should not force the view to the bottom.
 
 ## Architecture
 
-- ChatConfig: unchanged `.env` and environment-variable settings.
-- ChatServer: one handler thread per socket; a synchronized HashMap maps normalized usernames to connected handlers. A set tracks all sockets, including those still signing in.
-- ChatClient: sends the username as the first line, waits for `OK` or `ERROR ...`, then listens for messages on a background thread.
-- ChatMessage: Java record with sender and text. Wire messages from the server use `sender<TAB>text`; the first tab separates the fields. User-supplied text is never treated as the sender label.
-- ChatApplication: username input, connection status, named incoming bubbles; no outgoing bubbles yet.
-- ConsoleChat: console client, now asks for a username.
+- `ChatConfig`: unchanged external settings.
+- `ChatServer`: synchronized HashMap of username keys to client handlers; group broadcasts iterate over users, direct messages perform a single lookup. Publishes presence lists after membership changes.
+- `ChatMessage`: sender, recipient, text; `*` is the group destination.
+- `ChatClient`: background reader parses distinct events for messages, presence, acceptance and rejection. The V4 handshake uses `CHAT4` and `OK4`.
+- `ChatApplication`: JavaFX thread owns a HashMap of ArrayList histories, pending sends, drafts and selected recipient; a background executor sends network requests. The server's `SENT` event carries only the request ID, not the message itself. Histories and drafts reset at new login.
+- `ConsoleChat`: updated for the V4 protocol; type `/to Plushka|Hello` for a private message.
 
-## Core test (no JavaFX dependency)
-
-PowerShell from the project root:
+## Core tests (no JavaFX required)
 
 ```
 New-Item -ItemType Directory -Force out | Out-Null
@@ -29,8 +36,8 @@ javac --release 17 -encoding UTF-8 -d out src/main/java/ChatConfig.java src/main
 java -cp out ChatCoreTest
 ```
 
-Core test passed on JDK 21 targeting Java 17: configuration, invalid port, three clients, named messages, Unicode, no sender echo, invalid and duplicate names, server-assigned labels, and username reuse after disconnection. JavaFX/Maven unavailable in the assistant's environment; V3 GUI compilation and testing remain pending on the student's PC. V2 GUI was successfully tested by the student.
+Passed on JDK 21 targeting Java 17: configuration, invalid port, three simultaneous clients, private routing, no third-party delivery or sender echo, UTF-8, bidirectional private/group delivery, duplicate names, online list updates, offline/self rejection, username reuse, and idle connections beyond the handshake timeout. JavaFX libraries and Maven are unavailable in the test environment; compilation and testing of the GUI remain pending on the student's PC.
 
 ## Limitations
 
-Local classroom prototype: keep `.env` bind address on loopback. Usernames are display names, not authenticated identities. Every other connected client still receives each message. No TLS, private routing, browser integration, rate limits, message persistence, or delivery acknowledgment. Slow clients can delay synchronized broadcasts; line input is not size-limited. 'Sent' means a socket write succeeded, not confirmed receipt. V3 clients and V2 servers are incompatible.
+Local classroom prototype only; keep bind address on loopback. Display names are not authenticated accounts, direct messages are not encrypted, and online users can choose a released name. Acknowledgment indicates server-side processing, not recipient reading or guaranteed delivery. Group acknowledgments do not imply every recipient received the message. Histories are in memory and not persisted. Slow clients can delay synchronized server operations. No rate limits or bounded line reader. Browser/portfolio integration is not implemented.

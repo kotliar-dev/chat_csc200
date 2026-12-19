@@ -1,7 +1,7 @@
 import java.io.IOException;
 import java.util.Scanner;
 
-/** Temporary interface to test the networking layer before building JavaFX. */
+/** Console test client for the V4 protocol. */
 public class ConsoleChat {
     public static void main(String[] args) throws IOException {
         ChatConfig config = ChatConfig.load();
@@ -9,14 +9,20 @@ public class ConsoleChat {
             System.out.print("Username: ");
             if (!keyboard.hasNextLine()) return;
             try (ChatClient client = new ChatClient(config.host, config.port, keyboard.nextLine())) {
-                client.startListening(message -> System.out.println(message.sender() + ": " + message.text()),
-                        error -> System.err.println(error.getMessage()),
-                        () -> System.out.println("Disconnected from server."));
-                System.out.println("Connected! Type a message or /quit to exit.");
+                client.startListening(event -> System.out.println(event), error -> System.err.println(error.getMessage()), () -> System.out.println("Disconnected"));
+                System.out.println("Type a group message, /to NAME|message for private chat, or /quit.");
+                long id = 0;
                 while (keyboard.hasNextLine()) {
-                    String message = keyboard.nextLine();
-                    if (message.equals("/quit")) break;
-                    client.sendMessage(message);
+                    String line = keyboard.nextLine();
+                    if (line.equals("/quit")) break;
+                    String recipient = ChatMessage.EVERYONE;
+                    if (line.startsWith("/to ")) {
+                        int separator = line.indexOf('|');
+                        if (separator < 0) { System.out.println("Use /to NAME|message"); continue; }
+                        recipient = line.substring(4, separator); line = line.substring(separator + 1);
+                    }
+                    try { client.sendMessage(Long.toString(++id), recipient, line); }
+                    catch (IOException e) { System.err.println(e.getMessage()); }
                 }
             }
         }
