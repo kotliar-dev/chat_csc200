@@ -1,41 +1,36 @@
-# Portfolio Chat V2 — CSC 200
+# Portfolio Chat V3 — CSC 200
 
-Changes from V1: connection configuration is outside the Java sources, the server forwards a message only to other clients, and a JavaFX desktop interface is available. Usernames are reserved for the next worksheet iteration.
+V3 adds usernames to the existing V2 JavaFX and TCP chat. The server registers each username during a handshake, rejects duplicate names (case-insensitive), and attaches the registered sender name to every received message. The GUI prompts for a name before connecting and displays the sender above each received bubble. Outgoing messages remain hidden for this iteration.
 
-## Setup (Windows / IDE)
+## Setup (Windows / IntelliJ)
 
-1. Open the extracted `portfolio-chat-v2` directory as a Maven project using JDK 17 or 21 (21 recommended). Maven downloads JavaFX 21.0.2. JavaFX is not part of the JDK.
-2. In the project root, copy `.env.example` to `.env` (PowerShell: `Copy-Item .env.example .env`). Ensure Windows does not append `.txt`. Keep the IDE run configuration's working directory set to the project root.
-3. Run `ChatServer.main()` in your IDE. Alternatively, run `mvn compile` and then `java -cp target/classes ChatServer` in a terminal from the project root.
-4. Run `mvn javafx:run` from another terminal, and the same command in a third terminal to open a second window. You can also use your IDE's Maven tool window. Alternatively, if you already have a JavaFX SDK configured, run ChatApplication with JavaFX controls enabled and src/main/resources on the classpath.
-5. Send a message from either window. The other window displays the text; the sender sees only a status change. A third window will also receive it. Close and reopen a client to test reconnection.
+Stop all V2 clients and the V2 server first; the wire protocol has changed. Extract V3 into a new folder, open as a Maven project with JDK 17 or 21 (21 recommended), and copy your existing `.env` into the new project root (or `Copy-Item .env.example .env`). Keep the IDE working directory set to the project root.
 
-## Configuration
+Run `ChatServer.main()` in the IDE or run `mvn compile` then `java -cp target/classes ChatServer` from the project root. Launch two clients using `mvn javafx:run` in separate terminals. If Maven is not on PATH, use IntelliJ's Maven tool window or the same bundled Maven PATH fix used for V2.
 
-`CHAT_HOST` is the server the client connects to, `CHAT_BIND_HOST` is the interface the server listens on, and `CHAT_PORT` is shared. OS environment variables override `.env`. The simple loader accepts KEY=VALUE, whole-line comments, and optionally matching quotes, not shell expansions or multiline values. `.env` is ignored by Git. Localhost and port 8000 are sample values, not credentials. Configuration separation is not encryption or access control.
+Choose Ron in one window and Plushka in the other, click Connect, and exchange messages. Try a third client with the name `ron`: it should show "Username already in use" and allow another name. Close Ron's window and reconnect with that name to test cleanup. Names may contain letters, numbers, spaces, underscores and hyphens, 1–24 characters after trimming.
 
-## Files
+## Architecture
 
-- `ChatConfig.java`: loads and validates settings.
-- `ChatServer.java`: TCP server with one thread per client and a thread-safe set of connected handlers.
-- `ChatClient.java`: reusable TCP client with callbacks.
-- `ConsoleChat.java`: console alternative for debugging.
-- `ChatApplication.java`: JavaFX interface, with background networking and UI updates on the FX thread.
-- `chat.css`: navy UI styling.
-- `tests/ChatCoreTest.java`: standalone core smoke test (no JavaFX dependency).
+- ChatConfig: unchanged `.env` and environment-variable settings.
+- ChatServer: one handler thread per socket; a synchronized HashMap maps normalized usernames to connected handlers. A set tracks all sockets, including those still signing in.
+- ChatClient: sends the username as the first line, waits for `OK` or `ERROR ...`, then listens for messages on a background thread.
+- ChatMessage: Java record with sender and text. Wire messages from the server use `sender<TAB>text`; the first tab separates the fields. User-supplied text is never treated as the sender label.
+- ChatApplication: username input, connection status, named incoming bubbles; no outgoing bubbles yet.
+- ConsoleChat: console client, now asks for a username.
 
-## Core test (without JavaFX)
+## Core test (no JavaFX dependency)
 
-PowerShell, from the project root:
+PowerShell from the project root:
 
 ```
 New-Item -ItemType Directory -Force out | Out-Null
-javac -encoding UTF-8 -d out src/main/java/ChatConfig.java src/main/java/ChatServer.java src/main/java/ChatClient.java src/main/java/ConsoleChat.java tests/ChatCoreTest.java
+javac --release 17 -encoding UTF-8 -d out src/main/java/ChatConfig.java src/main/java/ChatServer.java src/main/java/ChatClient.java src/main/java/ChatMessage.java src/main/java/ConsoleChat.java tests/ChatCoreTest.java
 java -cp out ChatCoreTest
 ```
 
-Core test passed with JDK 21 targeting Java 17. JavaFX/Maven were unavailable in the test environment, so the GUI and Maven dependency resolution are not yet verified.
+Core test passed on JDK 21 targeting Java 17: configuration, invalid port, three clients, named messages, Unicode, no sender echo, invalid and duplicate names, server-assigned labels, and username reuse after disconnection. JavaFX/Maven unavailable in the assistant's environment; V3 GUI compilation and testing remain pending on the student's PC. V2 GUI was successfully tested by the student.
 
 ## Limitations
 
-This is a local classroom prototype. Every connected client other than the sender receives each message; there is no recipient selection, authentication, encryption, message persistence, delivery acknowledgment, or browser integration. 'Sent' means the local socket write succeeded, not that a recipient received it. Keep the bind host on loopback until proper private routing, authentication, transport security, rate limits, and deployment are designed. A slow client may hold up the synchronized broadcast. The absence of a local outgoing bubble is intentional for V2; we can revisit it for worksheet step 6.
+Local classroom prototype: keep `.env` bind address on loopback. Usernames are display names, not authenticated identities. Every other connected client still receives each message. No TLS, private routing, browser integration, rate limits, message persistence, or delivery acknowledgment. Slow clients can delay synchronized broadcasts; line input is not size-limited. 'Sent' means a socket write succeeded, not confirmed receipt. V3 clients and V2 servers are incompatible.

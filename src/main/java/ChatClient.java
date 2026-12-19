@@ -11,12 +11,23 @@ public class ChatClient implements AutoCloseable {
     private final BufferedWriter output;
     private Thread readerThread;
 
-    public ChatClient(String host, int port) throws IOException {
+    public ChatClient(String host, int port, String username) throws IOException {
+        if (username == null || !ChatMessage.validUsername(username.trim())) {
+            throw new IOException("Use 1-24 characters: letters, numbers, spaces, _ or -");
+        }
         socket = new Socket();
         try {
             socket.connect(new InetSocketAddress(host, port), 5000);
             input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             output = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
+            socket.setSoTimeout(5000);
+            sendMessage(username.trim());
+            String response = input.readLine();
+            if (!"OK".equals(response)) {
+                throw new IOException(response != null && response.startsWith("ERROR ")
+                        ? response.substring(6) : "Server did not accept username (check server version)");
+            }
+            socket.setSoTimeout(0);
         } catch (IOException e) {
             try { socket.close(); } catch (IOException ignored) { }
             throw e;
@@ -24,7 +35,7 @@ public class ChatClient implements AutoCloseable {
     }
 
     /** Begin receiving messages. Call once per connection. */
-    public synchronized void startListening(Consumer<String> onMessage,
+    public synchronized void startListening(Consumer<ChatMessage> onMessage,
                                             Consumer<IOException> onError,
                                             Runnable onDisconnected) {
         Objects.requireNonNull(onMessage);
@@ -34,7 +45,7 @@ public class ChatClient implements AutoCloseable {
         readerThread = new Thread(() -> {
             try {
                 String message;
-                while ((message = input.readLine()) != null) onMessage.accept(message);
+                while ((message = input.readLine()) != null) onMessage.accept(ChatMessage.parse(message));
             } catch (IOException e) {
                 if (!socket.isClosed()) onError.accept(e);
             } finally {

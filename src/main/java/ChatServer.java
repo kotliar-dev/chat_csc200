@@ -2,12 +2,17 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Receives messages and broadcasts them to other connected clients. */
 public class ChatServer implements AutoCloseable {
     private final ServerSocket serverSocket;
     private final Set<ClientHandler> clients = ConcurrentHashMap.newKeySet();
+    // Accessed only while holding the server monitor.
+    private final Map<String, ClientHandler> usernames = new HashMap<>();
 
     public ChatServer(String bindHost, int port) throws IOException {
         // Local development only; do not expose this raw socket to the web.
@@ -18,7 +23,27 @@ public class ChatServer implements AutoCloseable {
         return serverSocket.getLocalPort();
     }
 
-    int getClientCount() { return clients.size(); }
+    synchronized int getClientCount() { return usernames.size(); }
+
+    private synchronized boolean register(ClientHandler client, String name) throws IOException {
+        if (serverSocket.isClosed()) return false;
+        String key = name.toLowerCase(Locale.ROOT);
+        if (usernames.containsKey(key)) {
+            client.send("ERROR Username already in use");
+            return false;
+        }
+        client.send("OK");
+        client.username = name;
+        usernames.put(key, client);
+        return true;
+    }
+
+    private synchronized void unregister(ClientHandler client) {
+        clients.remove(client);
+        if (client.username != null) {
+            usernames.remove(client.username.toLowerCase(Locale.ROOT), client);
+        }
+    }
 
     public void start() throws IOException {
         System.out.println("Chat server listening on " + serverSocket.getInetAddress().getHostAddress() + ":" + getPort());
@@ -48,12 +73,12 @@ public class ChatServer implements AutoCloseable {
     }
 
     private synchronized void broadcast(String message, ClientHandler sender) {
-        for (ClientHandler client : clients) {
+        for (ClientHandler client : new java.util.ArrayList<>(usernames.values())) {
             if (client == sender) continue;
             try {
-                client.send(message);
+                client.send(sender.username + "\t" + message);
             } catch (IOException e) {
-                clients.remove(client);
+                unregister(client);
                 client.close();
             }
         }
@@ -64,6 +89,7 @@ public class ChatServer implements AutoCloseable {
         serverSocket.close();
         for (ClientHandler client : clients) client.close();
         clients.clear();
+        usernames.clear();
     }
 
     /** One instance and one reader thread for each connected client. */
@@ -71,6 +97,7 @@ public class ChatServer implements AutoCloseable {
         private final Socket socket;
         private final BufferedReader input;
         private final BufferedWriter output;
+        private String username;
 
         ClientHandler(Socket socket) throws IOException {
             this.socket = socket;
@@ -81,6 +108,16 @@ public class ChatServer implements AutoCloseable {
         @Override
         public void run() {
             try {
+                socket.setSoTimeout(5000);
+                String name = input.readLine();
+                if (name == null) return;
+                name = name.trim();
+                if (!ChatMessage.validUsername(name)) {
+                    send("ERROR Use 1-24 characters: letters, numbers, spaces, _ or -");
+                    return;
+                }
+                if (!register(this, name)) return;
+                socket.setSoTimeout(0);
                 String message;
                 while ((message = input.readLine()) != null) {
                     if (!message.trim().isEmpty()) broadcast(message, this);
@@ -88,7 +125,7 @@ public class ChatServer implements AutoCloseable {
             } catch (IOException e) {
                 if (!socket.isClosed()) System.err.println("Client disconnected: " + e.getMessage());
             } finally {
-                clients.remove(this);
+                unregister(this);
                 close();
             }
         }
